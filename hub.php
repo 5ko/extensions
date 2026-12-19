@@ -18,7 +18,6 @@ SDVA($FmtPV, [
 
 SDVA($HandleActions, ['hub'=>'HandleHub']);
 SDVA($HandleAuth,    ['hub' => 'admin']);
-SDVA($ActionTitleFmt,['hub' => '| $[Extensions]']);
 
 SDVA($PostConfig, [
   'extGetIncluded' => 0.5,
@@ -215,13 +214,18 @@ function CondExtEnabled($condparm) {
 }
 
 function extInit() {
-  global $xHub, $action, $WikiLibDirs, $PostConfig;
+  global $xHub, $action, $ActionTitleFmt, $WikiLibDirs, $PostConfig;
   static $done = 0; if($done++) return [];
   $WikiLibDirs[] = new HubPageStore();
   $xHub["ConfigStore"] = new PageStore("{$xHub['DataDir']}/{\$FullName}");
   extScanDir();
   if($action == 'recipecheck') {
     $PostConfig['extRecipeCheck'] = 0.4;
+  }
+  elseif($action == 'hub') {
+    $xname = $_REQUEST['x']??'';
+    if(isset($xHub['ExtPaths'][$xname]))
+      SDVA($ActionTitleFmt,['hub' => " | $xname"]);
   }
   return extGetIncluded('');
 }
@@ -538,6 +542,7 @@ function extGetIncluded($pagename = '') { # ''=initial
 
 function extSaveConfig($pagename, $xname, $index) {
   global $xHub, $EnableExtSaved, $MessagesFmt, $RecipeInfo;
+  
   if(!@$_POST['xPost'] && !@$_POST['xReset'] || !$xname) return;
   if(! pmtoken(1)) {
     $MessagesFmt[] = XL('Token invalid or missing');
@@ -663,7 +668,6 @@ function HandleHub($pagename, $auth='admin') {
 
   $page = RetrieveAuthPage($pagename, $auth, true, READPAGE_CURRENT);
   if(!$page) return Abort('?No permissions');
-
   $HTMLStylesFmt['hub-form'] = '.wikiexthub input:checked + label { font-weight: bold;}';
 
   $paths = $xHub['ExtPaths'];
@@ -677,9 +681,7 @@ function HandleHub($pagename, $auth='admin') {
     extSaveConfig($pagename, $xname, $index);
 
     if(@$_REQUEST['saved']) $EnableExtSaved = 1;
-
     $EnableExtConfig = 1;
-
     $CurrentExtension = $xname;
     $FmtPV['$ExtName'] = '$GLOBALS["CurrentExtension"]';
     $FmtPV['$ExtIndex'] = $index;
@@ -726,6 +728,7 @@ function HandleHub($pagename, $auth='admin') {
       if(isset($_POST[$k])) continue;
       if (is_array($v)) {
         foreach($v as $vk=>$vv) {
+          # not SDVA, we override any $InputValues set in an extension
           if (is_numeric($vk)) $InputValues["{$k}[]"][] = PHSC($vv, ENT_NOQUOTES);
           else $InputValues["{$k}[{$vk}]"] = PHSC($vv, ENT_NOQUOTES);
         }
